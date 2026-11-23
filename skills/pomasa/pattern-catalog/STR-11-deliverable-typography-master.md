@@ -60,8 +60,8 @@ It does not apply to slides, posters, or table-shaped reports.
    - Keep footnote text to the bibliographic core (author, title, venue, year, DOI); put URLs and local library paths in a document-level source list instead
 
 5. **Deploy from one authoritative copy**
-   - The master repository is the only editable copy; the runtime/deployment path is a copy, never hand-edited
-   - Deployment is a documented three-step (sync to runtime path, commit and push, distribute to other machines) because the two locations are tracked by different mechanisms
+   - The master repository is the only editable copy; wherever the runtime looks for it (a skill directory, a shared assets path, a vendor directory) that copy is a deployment, never hand-edited
+   - Deployment is a documented, repeatable command — not a manual copy — so that "which version am I running" is answerable; if the deployment target is itself distributed across machines, the distribution step is part of the documented procedure
 
 6. **Per-project wrapper, not per-project flags**
    - A thin script in the project's `scripts/` fixes the project's accent color, footnote source, output naming and destination
@@ -88,21 +88,135 @@ It does not apply to slides, posters, or table-shaped reports.
 
 ### Repository layout
 
+The master is its own repository; the MAS references it by path, never copies it.
+
 ```
-beautiful-pdf/                 # master, its own git repository
-├── README.md                  # design spec + pitfall list
-├── USAGE.md                   # deployment, invocation, when to use
-├── SKILL.md                   # agent-facing skill description
-└── assets/
-    ├── preamble-zh.tex        # Chinese master template
-    ├── preamble-en.tex        # English master template
-    └── build_article.py       # parser → LaTeX → 2-pass xelatex → verify
+typography-master/               # the master, versioned independently
+├── README.md                    # design specification + pitfall list
+├── assets/
+│   ├── preamble-zh.tex          # Chinese master (xeCJK)
+│   ├── preamble-en.tex          # English master
+│   └── build_article.py         # parse → LaTeX → 2-pass xelatex → verify
+└── examples/                    # one worked example per genre (see below)
 ```
 
 ```
-<mas>/scripts/
-└── export_unit_pdf.py         # per-project wrapper: accent, footnotes, naming
+<mas>/
+├── scripts/
+│   └── export_report_pdf.sh     # per-project wrapper: accent, footnotes, naming
+├── references/methodology/
+│   └── typography.md            # this project's chosen values, if it overrides any
+└── _output/                     # deliverables
 ```
+
+### Reference parameter set (worked example)
+
+The values below are the set that produced a readable 90-page Chinese literature review and two 230–260-page Chinese country reports. They are a **starting point to copy, not a law**: adjust the measured items (column widths, accent color, footnote size) and keep the structural ones (indent discipline, outline generation, verification probes).
+
+**Page and type scale**
+
+| Item | Value |
+|---|---|
+| Paper | A4 (210 × 297 mm) |
+| Margins | top/bottom 2.5cm, left/right 3.1cm |
+| Body size / leading | 12pt / `\linespread{1.5}` |
+| First-line indent | 2em, **applied to every paragraph including the first after a heading and the first of the document** |
+| Paragraph skip | 0.3em |
+| `\emergencystretch` | 1.5em |
+| Text width | ≈ 14.8cm (A4 minus 2 × 3.1cm) |
+
+**Font pairing**
+
+| Role | Latin | CJK |
+|---|---|---|
+| Body | TeX Gyre Pagella (Palatino-like) | Songti SC, Bold = Songti SC Bold, Italic = Kaiti SC |
+| Headings, kicker, page header | TeX Gyre Heros (Helvetica-like), `\sffamily` | PingFang SC, Bold = PingFang SC Semibold |
+| Scale | `Scale=MatchLowercase` on the sans face | `CJKecglue = \hskip 0.15em plus 0.05em minus 0.05em` |
+
+**Title block**
+
+| Item | Value |
+|---|---|
+| Display title | 25pt bold sans, centered; drop to 23/21/19pt at 14/19/25 characters |
+| Long titles | break after the colon (title: subtitle), 7pt gap |
+| Author / kicker | 13pt / `\footnotesize`, gray |
+| Rule under title | short thick accent rule (0.34 textwidth, 2.2pt) + long thin gray rule (0.62 textwidth, 0.5pt) |
+
+**Headings**
+
+| Level | Size | Color | Rule |
+|---|---|---|---|
+| `##` | 16/22pt bold sans | darkened accent | hairline 0.8pt gray, full width, 0.45em above |
+| `###` | 13/18pt bold sans | accent | none |
+| Spacing | `##` 1.8em above / 0.8em below; `###` 1.3em / 0.4em | | |
+
+**Footnotes (page foot)**
+
+| Item | Value |
+|---|---|
+| Size / leading | 9pt / 12.6pt |
+| Indent | hanging 1.4em, `flushmargin`, `\raggedright\sloppy` |
+| Rule above | 0.28 textwidth, 0.4pt, gray |
+| Separation from body | `\skip\footins` 10pt ± 2pt |
+| Split penalty | `\interfootnotelinepenalty` 200 (a very high value invites the silent loop) |
+| Footnote text | bibliographic core only — author, title, venue, year, page, DOI; **no URLs** |
+
+**Tables**
+
+| Item | Value |
+|---|---|
+| Environment | `longtable` + `booktabs`, header repeats per page |
+| Body size | `\footnotesize`; `\arraystretch` 1.16 |
+| `\tabcolsep` | 4pt |
+| Column width | `\dimexpr <fraction>\linewidth - 2\tabcolsep\relax`, fractions from content length, floor ≈ 4–10 CJK characters |
+| Header | bold sans, darkened accent |
+| Rules | `\toprule` / `\midrule` / `\bottomrule` only — no vertical rules |
+
+**Reference entries (document-level source list)**
+
+| Item | Value |
+|---|---|
+| Indent | hanging 2.6em |
+| Size | 10.6pt / 14.2pt, `\raggedright\sloppy` |
+| Separator | 0.32em between entries |
+| Entry form | `[ID] Author. Title. Venue, Year, pages. DOI/URL. Local path.` |
+
+**Outline (bookmarks)**
+
+| Item | Value |
+|---|---|
+| Generation | `\phantomsection` + `\addcontentsline{toc}{<level>}{<plain title>}` before every starred heading |
+| Package | `bookmark` |
+| `\hypersetup` | `bookmarks=true, bookmarksnumbered=false, bookmarksopen=true, bookmarksopenlevel=2, pdfstartview=FitH` |
+| Expected result | 69 entries for a 10-section / 60-subsection review; nesting depth 2 |
+
+**Page header and footer**
+
+| Item | Value |
+|---|---|
+| Header | left: running short title (footnotesize, gray); right: page number |
+| First page | no header, page number in footer only |
+| `\headsep` / `\footskip` | 14pt / 28pt |
+
+**Colors (two worked schemes)**
+
+| Role | Political/current-affairs | Institutional report |
+|---|---|---|
+| Accent | `8A1F1F` (deep red) | `4A6B8A` (muted blue) |
+| Accent dark (headings) | derived from accent by darkening to ~55% (`8A1F1F` → `4B1111`) | derived (`4A6B8A` → `283A4B`) |
+| Soft fill (boxes) | `EAF2F2` | — |
+| Gray text | `5A6467` | — |
+| Rule gray | `C9D6D8` | — |
+
+**Verification thresholds**
+
+| Probe | Threshold |
+|---|---|
+| Overfull `\hbox` | exactly 0 |
+| Ink margins | left/right difference ≤ 2px at 100 dpi |
+| Font embedding | every CJK face `emb yes` |
+| Outline | entry count ≈ heading count; depth = heading depth |
+| Page count | compare against the previous build; a jump needs an explanation |
 
 ### Invocation
 
@@ -116,6 +230,8 @@ python3 <master>/assets/build_article.py \
 ```
 
 `--footnotes` takes `{"1": "note text", "2": "..."}`; the body uses `[^1]` markers, which the builder expands into `\footnote{...}` at the marker position.
+
+The wrapper in the MAS does three things beyond the master's defaults: pins the project accent color, points at the project's footnote table, and fixes the output name (`<title> [<timestamp>].pdf`) and destination.
 
 ### Input markdown dialect
 
@@ -144,6 +260,7 @@ The outline probe is the one most easily forgotten and most visible to the reade
 4. `\addcontentsline` with an empty title produces an empty bookmark; with `\texorpdfstring` it produces a garbled bookmark.
 5. `indentfirst` handles the paragraph after a heading; the very first paragraph of the document is still unindented and needs `\hspace*{\parindent}` (`\indent` after `\end{center}` is ineffective).
 6. Table column widths must subtract `tabcolsep`: write `\dimexpr <fraction>\linewidth - 2\tabcolsep\relax` per column and set `tabcolsep` to 4pt, otherwise the table overflows by exactly the padding.
+7. **A template default for the "dark accent" will not follow a custom accent.** If the master defines `accentdark` as a fixed value (the default scheme's dark teal) and a project only overrides `accent`, the title block and section headings stay dark teal while the rules and links turn the project color — a mismatch that is only visible when someone looks at the rendered page. Derive `accentdark` from `accent` (multiply RGB by ~0.55) unless explicitly given.
 
 ## Related Patterns
 

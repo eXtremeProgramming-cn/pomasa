@@ -79,6 +79,44 @@ This pattern applies when:
 
 Acceptance criterion wording that works: *"Citations per 1,000 characters must fall between 4 and 6; a section outside this range is rejected, not discussed."*
 
+### Reference thresholds (worked example)
+
+Measured on a 50,000-character Chinese literature review and two 110,000–127,000-character Chinese country reports:
+
+| Metric | Target | Reject when | Measured before / after |
+|---|---|---|---|
+| Citations per 1,000 characters (CJK) | 4–6 | > 9 | 20.4 → 5.6 (review); 18.8 / 19.4 → 7.3 / 7.4 (reports, narrative sections) |
+| Citations per 2,000 words (alphabetic) | 8–12 | > 18 | — |
+| Sentences with ≥ 2 citations | 0 | any | 12 / 23 in a single section before rewriting |
+| Same source cited twice in one paragraph | 0 (≤ 1 repeat allowed only for contrast) | > 1 | 43 occurrences in one section before rewriting |
+| Same source cited in two adjacent paragraphs | 0 | any | 8 pairs in one section before rewriting |
+| Source ids appearing in body prose | 0 | any | 971 occurrences before rewriting |
+
+Footnote text length also matters for the typesetting engine: keep the bibliographic core to roughly 40–60 characters; exceeding ~80 with a long URL is one of the combinations that can stall xelatex (see Deliverable Typography Master).
+
+### Disposition order when over the threshold
+
+Apply in this order, and stop as soon as the section is inside the range:
+
+1. **Merge same-claim citations** — a parenthetical carrying three sources keeps the most direct one.
+2. **Drop citations on synthesis and judgment sentences** — usually the largest single win.
+3. **Deduplicate within the paragraph** — first mention keeps the id, later mentions use a textual connective.
+4. **Break the adjacent-paragraph repetition** — keep the occurrence the argument leans on.
+5. **Rewrite index-style enumerations** — "A (id), B (id), C (id) each studied X" becomes one general statement citing one or two representatives.
+6. **Only then** consider splitting a paragraph or moving material into a table in the source register — never into the prose body.
+
+### What a rewritten passage looks like
+
+Before (2.4 citations per 100 characters, ids as sentence subjects):
+
+> SRC-034 records the same pattern in a different platform. SRC-071 uses 2018 data to argue…, while SRC-067 asserts… (SRC-765, SRC-519). The three do not contradict each other on the existence of the tactic, but they diverge on its effect (SRC-619, SRC-083, SRC-520).
+
+After (0.4 per 100 characters, ids only in footnotes):
+
+> The same pattern appears on a second platform, and two further studies using 2018 data reach opposite conclusions about its effect.[^12] They agree that the tactic exists; they disagree on whether it works.[^13]
+
+The rewrite moves the sources out of the sentence subject position, keeps one citation per sentence, and lets the footnote carry the identifiers.
+
 ### Measurement script (sketch)
 
 ```python
