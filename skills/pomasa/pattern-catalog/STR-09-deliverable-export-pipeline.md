@@ -45,6 +45,7 @@ This pattern applies to the following scenarios:
    - DOCX formatting via reference document template
    - PDF formatting via LaTeX header file
    - Templates stored in `scripts/` alongside the export script
+   - **What the PDF should look like is out of scope here**: page-foot footnotes, fonts, tables, PDF outline and the verification of all four belong to [Deliverable Typography Master](./STR-11-deliverable-typography-master.md). A `latex-header.tex` alone will not produce a readable Chinese long report.
 
 4. **Title-Based Naming**
    - Extract report title from Markdown heading
@@ -65,6 +66,7 @@ This pattern applies to the following scenarios:
 - **External Dependencies**: Requires pandoc and optionally XeLaTeX
 - **Template Maintenance**: Format templates need occasional updates
 - **Platform Differences**: Font availability may vary across systems
+- **Pipeline Capability Limit**: a headless-browser print pipeline (HTML to PDF) cannot place footnotes at the foot of the page — CSS `float: footnote` is not implemented in Chrome. Documents whose citations must sit at the page foot need a TeX pipeline; see [Deliverable Typography Master](./STR-11-deliverable-typography-master.md)
 
 ## Implementation Guidelines
 

@@ -101,6 +101,7 @@ The following specification should be embedded in or referenced by any Agent Blu
 
 - [ ] Footnotes use `[^n]` format for reference and `[^n]:` for definition
 - [ ] Footnote definitions placed at end of section or document
+- [ ] Footnotes are the citation carrier, not a supplement to a reference list: how many citations and where they belong is governed by [Citation Discipline](./QUA-04-citation-discipline.md); how they are rendered at the page foot by [Deliverable Typography Master](./STR-11-deliverable-typography-master.md)
 - [ ] URLs in links are complete and properly encoded
 - [ ] Image paths are correct relative to document location
 
