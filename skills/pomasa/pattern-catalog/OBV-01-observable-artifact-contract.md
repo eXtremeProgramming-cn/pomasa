@@ -52,10 +52,27 @@ Fields:
 - `Artifact`: contract id, unique within the MAS
 - `Shape`: one of the four shapes below
 - `Format`: dominant file format of the artifacts
-- `PathGlob` / `IndexPath`: relative to the unit root (see [OBV-02](./OBV-02-work-unit-declaration.md))
+- `PathGlob` / `IndexPath`: relative to the active task root (`workspace/{unit}/{task_id}/`, or the legacy unit root; see [OBV-02](./OBV-02-work-unit-declaration.md)), never prefixed with `workspace/`
 - `Schema`: entry fields the index is expected to carry
 
-The generator aggregates all contracts into the MAS descriptor `pomasa.json` under `stages[].contracts[]` (full descriptor schema in OBV-02).
+The generator aggregates all contracts into the MAS descriptor `pomasa.json` under `stages[].contracts[]` (full descriptor schema in [OBV-02](./OBV-02-work-unit-declaration.md)):
+
+```json
+{
+  "id": "assessment",
+  "title": "Country Assessment",
+  "shape": "single-file",
+  "format": "markdown",
+  "path_glob": "02.deep_research/assessment.md",
+  "index_path": "02.deep_research/index.json",
+  "schema": ["id", "title", "summary", "file"]
+}
+```
+
+Normalization rules learned from runtime consumers:
+
+- **Canonical contract id key**: emit `"id"` in `pomasa.json` to mirror the blueprint's `Artifact:` label (consumers should tolerate `"artifact"` as a legacy alias for `"id"`).
+- **Stage blueprint pointer**: `stages[].agent_file` must be a MAS-root-relative path to an actual blueprint file (e.g. `"agents/02.deep_researcher.md"`), never a prose description of what the stage does. Orchestrator entries (`kind: "orchestrator"`) carry `"contracts": []`.
 
 ### Four artifact shapes
 
@@ -111,7 +128,7 @@ Field rules:
 ## Implementation Guidelines
 
 - Update index.json when artifacts change, not on a timer; an empty index means "waiting", not error
-- The generator must keep `pomasa.json` consistent with blueprint declarations; treat a mismatch as staleness to report
+- Blueprint `Artifact` declarations are the single authoritative source; `pomasa.json` is their aggregated projection. Whenever blueprints are added, removed, or have their contracts modified at design time, recompute `pomasa.json` in the same pass; treat a mismatch as staleness to report
 - Per-file frontmatter (title, summary) is an optional enrichment; the index remains the canonical source
 
 ## Examples
@@ -122,13 +139,13 @@ A deep-research stage writes one findings summary per dimension and an index lis
 
 - [Filesystem Data Bus (STR-02)](./STR-02-filesystem-data-bus.md): the data bus OBV-01 observes
 - [Verifiable Data Lineage (QUA-03)](./QUA-03-verifiable-data-lineage.md): lineage becomes machine-readable through contracts
-- [Work Unit Declaration (OBV-02)](./OBV-02-work-unit-declaration.md): contract paths are relative to the unit root
+- [Work Unit Declaration (OBV-02)](./OBV-02-work-unit-declaration.md): contract paths are relative to the task root
 - [Run Manifest (OBV-03)](./OBV-03-run-manifest.md): index entries feed the run view
 
 ## Checklist
 
 - [ ] Every stage blueprint declares its artifact contracts?
-- [ ] Contracts aggregated into pomasa.json by the generator?
-- [ ] Producing agents write or update index.json at run time?
-- [ ] Index entries carry id, title, file at minimum?
-- [ ] Contract paths are relative to the unit root?
+- [ ] Contracts aggregated into `pomasa.json` using canonical keys (`id`, `path_glob`, `index_path`, `schema`), and `stages[].agent_file` points to an actual `agents/*.md` file rather than prose?
+- [ ] Producing agents write or update `index.json` at run time?
+- [ ] Index entries carry `id`, `title`, `file` at minimum?
+- [ ] Contract paths are relative to the task root (never prefixed with `workspace/`)?

@@ -9,7 +9,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: eXtremeProgramming-cn
-  version: "0.10"
+  version: "0.11"
 ---
 
 # POMASA Generator
@@ -86,15 +86,16 @@ Based on user requirements, determine which patterns to adopt:
 | STR-06 | Methodological Guidance | **What files go in methodology/ (read together with STR-01)** |
 | BHV-02 | Faithful Agent Instantiation | **How Orchestrator invokes other Agents (critical!)** |
 | QUA-03 | Verifiable Data Lineage | Data traceability requirements |
-| OBV-01 | Observable Artifact Contract | Artifact declarations, four shapes, stage index.json |
-| OBV-02 | Work Unit Declaration | work section in pomasa.json, single/multi modes, unit enumeration |
-| OBV-03 | Run Manifest | run.json schema and orchestrator maintenance protocol |
+| OBV-01 | Observable Artifact Contract | Artifact declarations, canonical contract keys, four shapes, stage index.json |
+| OBV-02 | Work Unit Declaration | Full pomasa.json descriptor schema, single/multi units, Unit × Task (`workspace/{unit}/{task_id}/`) layout |
+| OBV-03 | Run Manifest | Task-root run.json state machine, fresh vs continue modes, dead-session reconciliation |
 
 **Special Emphasis on BHV-02**: This pattern defines the standard format for how the Orchestrator invokes subagents:
 - Caller only passes parameters, never paraphrases Blueprint content
-- One task instance = One subagent invocation
-- Must use standard invocation wording: "Please read `agents/XX.xxx.md` and execute strictly according to that Blueprint, parameters:..."
-- Orchestrator must verify results against Blueprint completion criteria
+- One task instance = One fresh subagent invocation for parallel/batch fan-out (reusing continuable stage sessions only for single-instance rework or `continue` runs when provided by the runtime)
+- Must use standard invocation wording in `pomasa.json` `language.blueprint`: "Please read `agents/XX.xxx.md` and execute strictly according to that Blueprint, parameters:..."
+- Yield for runtime settlement after dispatch (never poll agent status or run `sleep` loops)
+- Orchestrator must verify results on disk against stage `index.json` (OBV-01) and Blueprint completion criteria
 
 **Do NOT skip this step.** Failure to read BHV-02 will result in incorrectly structured Orchestrator blueprints.
 
@@ -104,29 +105,28 @@ Referring to the selected pattern documents, generate:
 
 ```
 {project_id}/
-├── pomasa.json              # MAS descriptor: stages, contracts, work (OBV)
-├── agents/                  # Agent Blueprints
+├── pomasa.json              # MAS descriptor: language, stages, contracts, work (OBV-01/02)
+├── agents/                  # Agent Blueprints (read-only during runs)
 │   ├── 00.orchestrator.md
 │   ├── 01.{first_agent}.md
 │   ├── 02.{second_agent}.md
 │   └── ...
-├── references/              # Reference Data (processed from user materials)
+├── references/              # Reference Data (processed from user materials, read-only during runs)
 │   ├── domain/              # Domain knowledge (converted to Markdown)
 │   └── methodology/         # Methodological guidance
 ├── scripts/                 # Utility scripts (if using STR-09)
 │   ├── export.sh            # Export to DOCX/PDF
 │   ├── docx-template.docx   # DOCX format template
 │   └── latex-header.tex     # PDF format control (for CJK support)
-├── workspace/               # Runtime workspace, organized by work units (OBV-02)
-│   └── ...
+├── workspace/               # Runtime workspace: Unit × Task sandboxes (OBV-02/03, STR-03)
+│   └── {unit}/              # "default" in single mode, or entity/date key in multi mode
+│       └── {task_id}/       # Self-contained task root: run.json, stage dirs, wip/notes.md
 ├── library/                 # Cumulative raw materials (if using BHV-07)
 ├── wiki/                    # Persistent knowledge graph (if using BHV-08)
 │   ├── concepts/
 │   ├── flows/
 │   └── contradictions/
 ├── _output/                 # Deliverables (if using STR-09, may be gitignored)
-├── wip/                     # Work in Progress
-│   └── notes.md
 └── README.md
 ```
 
