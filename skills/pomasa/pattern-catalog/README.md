@@ -127,8 +127,8 @@ Patterns are grouped by category, identified by a three-letter prefix:
 | ID | Pattern | Necessity | Description |
 |----|---------|-----------|-------------|
 | OBV-01 | [Observable Artifact Contract](./OBV-01-observable-artifact-contract.md) | Required | Stages declare artifact contracts and maintain per-stage indexes of actual outputs |
-| OBV-02 | [Work Unit Declaration](./OBV-02-work-unit-declaration.md) | Required | Declare the run axis and per-run work units (single vs multi, dimensions, enumeration) |
-| OBV-03 | [Run Manifest](./OBV-03-run-manifest.md) | Required | Per-unit run.json state machine maintained by the orchestrator |
+| OBV-02 | [Work Unit Declaration](./OBV-02-work-unit-declaration.md) | Required | Full pomasa.json descriptor schema, run axis & work units, and Unit × Task (`workspace/{unit}/{task_id}/`) sandbox layout |
+| OBV-03 | [Run Manifest](./OBV-03-run-manifest.md) | Required | Per-task run.json state machine (`fresh` vs `continue` modes, dead-session reconciliation) maintained by the orchestrator |
 
 ## Pattern Relationship Diagram
 
@@ -200,7 +200,7 @@ Patterns are grouped by category, identified by a three-letter prefix:
      library/ feeds wiki/    wiki/ compounds
 ```
 
-OBV-01/02/03 make the STR-02 filesystem data bus observable: OBV-01 declares what each stage produces, OBV-02 declares the run axis and its work units, OBV-03 records each unit's stage-level progress. They let any runtime UI render a MAS uniformly, and make QUA-03 lineage machine-readable. BHV-03 (parallel instance execution) is the batch form of multi-unit OBV-02 runs.
+OBV-01/02/03 make the STR-02 filesystem data bus observable: OBV-01 declares what each stage produces, OBV-02 declares the full MAS descriptor, run axis, and Unit × Task sandbox layout, OBV-03 records each task run's stage-level progress. They let any runtime UI render a MAS uniformly, and make QUA-03 lineage machine-readable. BHV-03 (parallel instance execution) is the batch form of multi-unit OBV-02 runs.
 
 STR-07, STR-10, and BHV-09 extend the methodology line of STR-06 for research systems: STR-07 generates the question list at design time; BHV-09 structures collection per angle at run time; STR-10 declares the framework that grades sources and directs interpretation. STR-07's generated questions feed BHV-09's angle tailoring; STR-10 directs BHV-09's spectrum listening.
 
@@ -226,6 +226,7 @@ STR-07, STR-10, and BHV-09 extend the methodology line of STR-06 for research sy
 
 ## Version History
 
+- **v0.17** (2026-12): Refined runtime orchestration, workspace isolation, and OBV observability specifications from operational experience running generated MASes in a workbench runtime: completed the canonical `pomasa.json` (`obv-1`) descriptor schema (`language`, `stages[].agent_file`, contract field normalization) across OBV-01 and OBV-02; separated work-unit grouping from execution instances into a non-destructive `Unit × Task` (`workspace/{unit}/{task_id}/`, with `default` for `single` mode and legacy flat-layout compatibility) sandbox in OBV-02; added `fresh` vs `continue` execution modes and dead-session `"running"` → `"failed"` reconciliation to OBV-03; separated design-time MAS-root authoring from run-time task-root write confinement (moving run `wip/` inside the task root while preserving `library/`, `wiki/`, `units.json`, and `_output/` exceptions) in STR-03; and added event-driven settlement (no agent-status polling or `sleep` loops), disk + `index.json` verification, blueprint-language dispatch alignment, and ephemeral-fan-out vs continuable-session lifecycle guidance to BHV-02.
 - **v0.16** (2026-11): Added STR-11 Deliverable Typography Master (typography extracted into a versioned master; six fixed typographic decisions; page-foot footnotes; PDF outline via `\phantomsection` + `\addcontentsline`; whole-document verification of page count, font embedding, overfull lines, ink margins, outline depth and last page; seven measured pitfalls) and QUA-04 Citation Discipline (cite only what needs tracing; one citation per sentence; no repeats within a paragraph; no consecutive citation across adjacent paragraphs; 4–6 per 1,000 characters; footnote carries the bibliographic entry, source ids never appear in prose). Both mined from a literature-review MAS whose first delivery scored 20.4 citations per 1,000 characters with zero PDF bookmarks. STR-08 and STR-09 gained pointers to both; STR-09's Liabilities now record that browser print pipelines cannot place page-foot footnotes.
 - **v0.15** (2026-09): Added BHV-09 Multi-Angle Collection (decompose questions into angles before collecting; per-angle acceptance and visible gaps; mined from three independently built systems that converged on the same four-layer skeleton) and STR-10 Ideological Foundation (declared critical framework as reference data, two-axis source grading, directed spectrum listening; kritik as default instantiation). Catalog positioning statement added: POMASA primarily serves humanities/social-science research MAS.
 - **v0.14** (2026-08): Added OBV observability category with OBV-01 Observable Artifact Contract (artifact contracts + stage indexes), OBV-02 Work Unit Declaration (declared run-axis: single/multi, dimensions, enumeration), OBV-03 Run Manifest (per-unit run.json state machine). All required; generated systems now carry pomasa.json and are uniformly renderable by runtime UIs.

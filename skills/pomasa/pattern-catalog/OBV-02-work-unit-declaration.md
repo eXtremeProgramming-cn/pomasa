@@ -5,9 +5,14 @@
 
 ## Problem
 
-How does a MAS divide its work into runs, and how is that division itself declared?
+How does a MAS declare its static structure and divide its work into runs without losing execution history on reruns?
 
-Different MASes divide work differently: a monitoring MAS runs once per date, an index MAS once per country, a research MAS possibly once overall. Hardcoding a single "run" layer (for example, a timestamped run directory) misrepresents systems that run over other axes and cannot express cases like "run all pending countries" or "run today's issue". Conversely, without a declared division, a UI cannot list what there is to run, what has run, and what remains.
+Different MASes divide work differently: a monitoring MAS runs once per date, an index MAS once per country, a research MAS possibly once overall. Without a declared division, a UI cannot list what there is to run, what has run, and what remains.
+
+At the same time, equating a research-object "unit" directly with a single run directory introduces two operational failures:
+
+1. **Destructive reruns**: re-running a `single` MAS in `workspace/` or re-running country `brasil` in `workspace/brasil/` overwrites `run.json` and prior stage outputs in place, destroying audit history and data lineage ([QUA-03](./QUA-03-verifiable-data-lineage.md)).
+2. **Asymmetric directory depth**: placing `single`-mode stages at `workspace/01.scan/` (depth 1) and `multi`-mode stages at `workspace/brasil/01.scan/` (depth 2) forces blueprints and tooling to branch on `work.mode`, and causes stage folders (`01.overview/`) under `workspace/` to collide visually with unit folders.
 
 ## Context
 
@@ -21,52 +26,128 @@ This pattern applies to the following scenarios:
 
 - **Uniform mechanism vs Diverse axes**: the machinery should be one, while the axis varies
 - **Planned vs Discovered**: units may be known ahead (a static country list) or only found during execution (an early stage enumerates them)
+- **Grouping axis vs Execution history**: researchers group work by research object (country, date, or whole system), yet need to run any object multiple times (fresh reruns, parameter comparisons) without clobbering prior outputs
 
 ## Solution
 
-**The MAS descriptor declares a `work` section; each work unit is a self-contained directory; execution always runs on a unit.**
+**The MAS descriptor `pomasa.json` declares static stage contracts, language settings, and a `work` section. Under `workspace/`, separate the grouping axis from execution instances into two orthogonal levels: a *work unit* (`{unit}`, the research-object folder; `default` in `single` mode) and a *task* (`{task_id}`, one self-contained pipeline execution under `workspace/{unit}/{task_id}/`).**
 
-### work section (in pomasa.json)
+### Full MAS descriptor schema (pomasa.json)
+
+Written at generation time and recomputed whenever blueprints change at design time:
 
 ```json
-"work": {
-  "mode": "multi",
-  "dimensions": ["country"],
-  "units": null,
-  "units_index": "units.json",
-  "unit_layout": "workspace/{country}"
+{
+  "schema_version": "obv-1",
+  "id": "sos-digital-index",
+  "name": "Digital Sovereignty Index Assessment",
+  "description": "Country-by-country digital sovereignty assessment",
+  "created_at": 1758000000000,
+  "language": {
+    "blueprint": "Chinese",
+    "report": "Chinese"
+  },
+  "patterns": [
+    { "id": "COR-01", "name": "Prompt-Defined Agent", "necessity": "required" },
+    { "id": "OBV-02", "name": "Work Unit Declaration", "necessity": "required" }
+  ],
+  "work": {
+    "mode": "multi",
+    "dimensions": ["country"],
+    "units": [
+      { "key": "brasil", "kind": "country" }
+    ],
+    "units_index": "units.json",
+    "unit_layout": "workspace/{country}"
+  },
+  "stages": [
+    {
+      "index": 0,
+      "id": "orchestrator",
+      "title": "Orchestrator",
+      "agent_file": "agents/00.orchestrator.md",
+      "kind": "orchestrator",
+      "contracts": []
+    },
+    {
+      "index": 1,
+      "id": "country_enum",
+      "title": "Country Enumerator",
+      "agent_file": "agents/01.country_enum.md",
+      "kind": "stage",
+      "contracts": []
+    },
+    {
+      "index": 2,
+      "id": "deep_research",
+      "title": "Deep Researcher",
+      "agent_file": "agents/02.deep_researcher.md",
+      "kind": "stage",
+      "contracts": [
+        {
+          "id": "assessment",
+          "title": "Country Assessment",
+          "shape": "single-file",
+          "format": "markdown",
+          "path_glob": "02.deep_research/assessment.md",
+          "index_path": "02.deep_research/index.json",
+          "schema": ["id", "title", "summary", "file"]
+        }
+      ]
+    }
+  ]
 }
 ```
 
+Top-level descriptor rules:
+
+- `id`: canonical MAS slug matching the directory name (consumers may tolerate `mas_id` as an alias).
+- `language`: declares `blueprint` (the language of `agents/*.md` and runtime dispatch prompts) and `report` (the deliverable language). Recording both prevents a host UI locale from drifting subagent reasoning away from the blueprint language.
+- `stages`: ordered stage list. `index: 0` with `kind: "orchestrator"` identifies the orchestrator blueprint (`contracts: []`); execution stages use `kind: "stage"`, a real MAS-root-relative `agent_file` path (consumers may tolerate `agent` or bare filenames under `agents/`), and aggregated `contracts` ([OBV-01](./OBV-01-observable-artifact-contract.md)).
+
+### work section
+
 Field meanings:
 
-- `mode`: `single` (the whole MAS is one unit; unit root is `workspace/`) or `multi`
-- `dimensions`: physical meaning of the unit key, e.g. `["country"]`, `["date"]`. Multiple dimensions nest: `["country", "year"]` maps to `workspace/{country}/{year}/`
-- `units`: pre-declared unit keys, or `null` when units are enumerated at run time
-- `units_index`: file, relative to the MAS root, where a runtime enumeration phase writes discovered units
-- `unit_layout`: glob template that locates unit roots
+- `mode`: `single` (one logical grouping unit `default`) or `multi` (grouped by research object)
+- `dimensions`: physical meaning of the unit key, e.g. `["country"]`, `["date"]`. Multiple dimensions nest: `["country", "year"]`
+- `units`: pre-declared unit list, or `null` when units are enumerated at run time. Each entry is `{ "key": "<slug>", "kind": "default" | "date" | "country" | "entity" }` (plain string slugs remain valid shorthand). Keys are lowercase `[a-z0-9][a-z0-9._-]*`; consumers deduplicate entries that appear in both `work.units` and `units_index`
+- `units_index`: file, relative to the MAS root, where a runtime enumeration stage writes discovered units
+- `unit_layout`: glob template that locates unit grouping directories
 
 The minimal form of `single` mode:
 
 ```json
-"work": { "mode": "single" }
+{
+  "work": { "mode": "single" }
+}
 ```
 
-### Layout
+### Layout (Unit × Task two-level sandbox)
 
 ```
 <mas>/
 ├── pomasa.json
 ├── agents/
 ├── references/
-├── units.json          # optional: run-time enumeration result
+├── units.json                  # optional: run-time enumeration result
 └── workspace/
-    ├── <unit-key>/     # multi mode: one root per unit
-    │   ├── run.json    # see OBV-03
-    │   ├── NN.<stage>/
-    │   └── ...
-    └── (stage dirs)    # single mode: workspace is the unit root
+    ├── default/                # single mode (or uncategorized runs)
+    │   └── <task-id>/          # one self-contained pipeline execution (task root)
+    │       ├── run.json        # see OBV-03
+    │       ├── wip/            # run-private scratch notes
+    │       └── NN.<stage>/     # stage outputs + index.json (OBV-01)
+    ├── brasil/                 # multi mode: kind=country grouping unit
+    │   ├── 20260909-131415/    # initial run
+    │   └── 20260909-140000/    # fresh rerun = new task directory, prior run preserved
+    └── 2026-09-09/             # multi mode: kind=date grouping unit
+        └── 20260909-131415/
 ```
+
+- **Unit** = grouping folder (`default`, entity slug, or ISO date `YYYY-MM-DD`).
+- **Task** = one complete pipeline run under a unit (`workspace/{unit}/{task_id}/`, typically timestamped `YYYYMMDD-HHmmss` or a semantic run slug). The **task root** is the execution sandbox: `run.json`, run notes (`wip/`), and all stage directories (`NN.<stage>/`) resolve relative to it.
+- **Non-destructive reruns**: starting a fresh rerun allocates a new `<task-id>` directory under the same unit instead of overwriting an earlier run.
+- **Legacy flat-layout compatibility**: existing flat directories where `run.json` sits directly at `workspace/run.json` or `workspace/{unit}/run.json` (with no `<task-id>` subdirectories) remain valid legacy task roots (`default/legacy` or `{unit}/legacy`) for read-only inspection and one-off CLI runs. Stage-named directories (`^\d{2}\.`) directly under `workspace/` belong to legacy flat runs and must never be treated as grouping units.
 
 ### Unit enumeration
 
@@ -78,8 +159,9 @@ The minimal form of `single` mode:
 ### Benefits
 
 - The run axis is a declared property of the system, not a hardcoded shape
-- Meaningful unit keys (country, date) replace opaque run ids in the UI
-- Batch runs map directly onto parallel execution ([BHV-03](./BHV-03-parallel-instance-execution.md))
+- Meaningful unit keys (country, date) replace opaque run ids at the grouping level, while per-task directories preserve non-destructive rerun history
+- Uniform two-level `workspace/{unit}/{task_id}/` depth across `single` (`default`) and `multi` modes simplifies path resolution and sandbox isolation
+- Batch runs across units map directly onto parallel execution ([BHV-03](./BHV-03-parallel-instance-execution.md))
 
 ### Liabilities
 
@@ -95,21 +177,22 @@ The minimal form of `single` mode:
 
 ## Examples
 
-- **Country index**: multi, dimensions ["country"], units enumerated by stage 1; UI shows "112 enumerated, 34 run".
-- **News digest**: multi, dimensions ["date"], no pre-declared units; "run new issue" creates `workspace/2026-08-28/`.
-- **Research report**: single; the whole MAS is one unit and one run.
+- **Country index**: `multi`, dimensions `["country"]`, units enumerated by stage 1 into `units.json`; UI shows "112 enumerated, 34 run", with each run stored under `workspace/<country>/<task-id>/`.
+- **News digest**: `multi`, dimensions `["date"]`, no pre-declared units; "run new issue" creates `workspace/2026-08-28/<task-id>/`.
+- **Research report**: `single`; runs execute under `workspace/default/<task-id>/`, so re-running after blueprint edits keeps the earlier draft run intact for comparison.
 
 ## Related Patterns
 
 - [Parallel Instance Execution (BHV-03)](./BHV-03-parallel-instance-execution.md): batch execution of a multi-MAS
-- [Cumulative Project Library (BHV-07)](./BHV-07-cumulative-project-library.md): shared raw-material library across units
-- [Observable Artifact Contract (OBV-01)](./OBV-01-observable-artifact-contract.md): contract paths resolve relative to the unit root
-- [Run Manifest (OBV-03)](./OBV-03-run-manifest.md): each unit root carries its run record
+- [Cumulative Project Library (BHV-07)](./BHV-07-cumulative-project-library.md): shared raw-material library across units and tasks
+- [Workspace Isolation (STR-03)](./STR-03-workspace-isolation.md): design-time MAS root vs run-time task-root write confinement
+- [Observable Artifact Contract (OBV-01)](./OBV-01-observable-artifact-contract.md): contract paths resolve relative to the task root
+- [Run Manifest (OBV-03)](./OBV-03-run-manifest.md): each task root carries its own `run.json`
 
 ## Checklist
 
-- [ ] pomasa.json carries a work section?
-- [ ] The single/multi choice reflects the problem, not the default?
-- [ ] Units are either pre-declared or enumerable at run time?
-- [ ] Unit keys are meaningful axis values?
-- [ ] Contract paths resolve relative to the unit root?
+- [ ] `pomasa.json` carries the full descriptor (`id`, `language`, `work`, `stages`) and is recomputed when blueprints change?
+- [ ] The `single`/`multi` choice reflects the problem, not the default?
+- [ ] Units are either pre-declared (`{ key, kind }` or slug) or enumerable via `units_index` at run time?
+- [ ] Unit keys are normalized meaningful axis values (`default` for `single` mode)?
+- [ ] Execution targets a self-contained task root `workspace/{unit}/{task_id}/` so reruns do not overwrite prior runs?
